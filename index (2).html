@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shooter Escape (AI Allowed)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* VOICE: playful mission control for a robotics team, honest about what AI can and can't do
+   IDEA: a flywheel being assembled: each room adds one part, and the last part is you explaining it
+   PICTURE: a row of five gauges across the header, each filling as its room opens; the last one is marked "no AI"
+   COLOUR and TYPE: team navy and safety orange from the preseason decks; Space Grotesk, Inter, JetBrains Mono
+   LAYOUT: one column; header gauges, AI rules strip, setup, current room card with an AI log, solved rooms below */
+:root{color-scheme:light dark;--bg:light-dark(#F4F2EC,#0E1720);--ink:light-dark(#1B2631,#EEF1F4);--soft:light-dark(#4A5560,#AEB9C3);--card:light-dark(#FFFDF8,#16232F);--line:light-dark(#DDD8CC,#26384A);--navy:#14202B;--orange:#F28A2E;--orange-ink:light-dark(#A44F0B,#F5A55A);--fill:light-dark(#FBE3CC,#3A2A18);--bad:light-dark(#B42318,#FF8A80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Arial,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.wrap{max-width:1000px;margin:0 auto}
+.top{background:var(--navy);color:#F4F2EC;padding:clamp(24px,4vw,44px) max(5vw,16px) 28px}
+.top h1{font-size:clamp(34px,5vw,52px)}
+.sub{color:#B9C4CE;margin:8px 0 0;max-width:64ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+.bar input{font:16px Inter,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid #2E4458;background:#1F2F3E;color:#F4F2EC;width:220px}
+.clock{font:700 28px 'JetBrains Mono',monospace;color:var(--orange);margin-left:auto;white-space:nowrap}
+.gauges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,2vw,20px);margin-top:24px}
+.g{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;color:#8FA0AF;text-align:center}
+.g svg{width:100%;max-width:120px;height:auto}
+.g.open{color:var(--orange)}.g.now{color:#F4F2EC;font-weight:600}
+main{padding:24px max(5vw,16px) 64px}
+.rules{background:var(--card);border:2px solid var(--orange);border-radius:18px;padding:16px 24px;margin-bottom:18px}
+.rules h3{font-size:20px;margin-bottom:6px}
+.rules ul{margin:0;padding-left:20px}.rules li{margin:4px 0}
+.setup{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 24px;margin-bottom:24px}
+.setup summary{font-family:'Space Grotesk',Arial,sans-serif;font-size:20px;cursor:pointer;min-height:28px}
+.setup ol{margin:10px 0 4px;padding-left:22px}.setup li{margin:6px 0}
+.room{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,3vw,36px);display:grid;gap:18px}
+.room.noai{border:3px solid var(--orange)}
+.tag{font-weight:600;color:var(--orange-ink);font-size:15px}
+.room h2{font-size:clamp(28px,4vw,40px)}
+.mission{font-size:18px;max-width:70ch;margin:0}
+.box{background:var(--fill);border-radius:12px;padding:14px 20px}
+.box h3{font-size:17px;margin-bottom:6px}
+.box ul,.box ol{margin:0;padding-left:22px}.box li{margin:4px 0}
+.door{border-left:4px solid var(--orange);padding:4px 0 4px 16px}
+.door h3{font-size:17px;margin-bottom:4px}.door p{margin:0}
+.label{font-weight:600;margin:0 0 -8px}
+.codebox{position:relative}
+pre{background:#0F1820;color:#E6EDF3;border-radius:12px;padding:52px 22px 18px;font:15px/1.6 'JetBrains Mono',monospace;overflow-x:auto;margin:0}
+.kw{color:#F5A55A}.str{color:#9AD39A}.cm{color:#7D8B97}
+code.i{font:600 14.5px 'JetBrains Mono',monospace;background:light-dark(#EDE9DF,#22323F);padding:1px 6px;border-radius:6px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 20px;border-radius:10px;border:0;background:var(--orange);color:#14202B;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:0 14px;font-size:14px;background:#2A3B4C;color:#F4F2EC}
+.copy.done{background:var(--orange);color:#14202B}
+details.hint{border:1px dashed var(--line);border-radius:12px;padding:10px 16px}
+details.hint summary{cursor:pointer;font-weight:600;min-height:28px}
+details.hint p{margin:8px 0 2px;color:var(--soft)}
+.log label{display:block;font-weight:600;margin-bottom:6px}
+.log textarea{width:100%;min-height:90px;font:16px/1.5 Inter,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.log p{margin:6px 0 0;font-size:14px;color:var(--soft)}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+form label{font-weight:600}
+.code-in{font:700 22px 'JetBrains Mono',monospace;width:240px;padding:10px 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);text-transform:uppercase}
+.msg{font-weight:600;min-height:1.5em;margin:0}.msg.bad{color:var(--bad)}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+.done{margin-top:28px;display:grid;gap:10px}.done h3{font-size:20px}
+.solved{display:flex;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.solved b{font-family:'JetBrains Mono',monospace;color:var(--orange-ink)}
+.escaped{background:var(--orange);color:#14202B;border-radius:18px;padding:clamp(24px,4vw,44px);display:grid;gap:12px}
+.escaped h2{font-size:clamp(40px,7vw,64px)}
+.escaped .big{font:700 clamp(28px,5vw,40px) 'JetBrains Mono',monospace;margin:0}
+.escaped ul{margin:4px 0 0;padding-left:20px}.escaped li{margin:6px 0}
+.logsum{background:#FFF6EC;color:#14202B;border-radius:12px;padding:14px 18px;display:grid;gap:8px}
+.logsum p{margin:0;white-space:pre-wrap}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:40px;color:var(--soft);font-size:14px}
+.ghost{background:transparent;color:var(--soft);border:1px solid var(--line)}
+.confirm{display:none;gap:8px;align-items:center}.confirm.on{display:flex}
+@media(max-width:600px){.clock{margin-left:0;width:100%}.g span{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>Shooter Escape</h1>
+<p class="sub">Five rooms. Each one adds a piece to a real ShooterSubsystem in your robot project. Door codes come from your <b>running simulation</b>, so the AI can help you build, but only your robot can give you the answer.</p>
+<div class="bar">
+<input id="team" placeholder="Team name" aria-label="Team name" maxlength="30">
+<button id="start" type="button">Start the clock</button>
+<span class="clock" id="clock">00:00</span>
+</div>
+<div class="gauges" id="gauges"></div>
+</div></header>
+<main><div class="wrap">
+<section class="rules" aria-labelledby="rules-h">
+<h3 id="rules-h">AI rules for today</h3>
+<ul>
+<li><b>Rooms 1–4: AI allowed.</b> Any AI assistant. Ask it to explain, write or fix code.</li>
+<li><b>Room 5: no AI.</b> You explain your shooter to a mentor, out loud.</li>
+<li><b>The Keeper logs every AI question</b> in the box in each room, and whether the answer worked.</li>
+<li><b>Watch out:</b> AIs sometimes write code for a different WPILib year. Our project is <b>2026</b>. If an import doesn’t exist, tell the AI and ask again.</li>
+</ul>
+</section>
+<details class="setup" id="setup">
+<summary>Set up (2 minutes)</summary>
+<ol>
+<li>Open your <b>graph-lab</b> project in WPILib VS Code (or make a new <b>Command Robot</b> project).</li>
+<li><b>Ctrl+Shift+P → WPILib: Simulate Robot Code → Sim GUI</b>. Drag <b>Keyboard 0</b> into joystick slot 0.</li>
+<li>Open AdvantageScope: <b>File → Connect to Simulator</b>. Values you publish appear under <b>SmartDashboard</b> in the sidebar.</li>
+<li>After every code change: close the Sim GUI, simulate again, reconnect AdvantageScope.</li>
+<li>Buttons only work in <b>Teleoperated</b>. The Y button is button 4; check the Sim GUI keyboard settings for its key.</li>
+</ol>
+</details>
+<div id="stage"></div>
+<div class="done" id="done"></div>
+<div class="foot">
+<span>Progress and the AI log are saved on this laptop.</span>
+<button class="ghost" id="reset" type="button">Reset for a new team</button>
+<span class="confirm" id="confirm">Erase this team’s progress and AI log? <button id="yes" type="button">Yes, reset</button><button class="ghost" id="no" type="button">Cancel</button></span>
+</div>
+</div></main>
+<script>
+{
+const KW=/\b(public|private|static|final|class|enum|void|int|double|boolean|if|else|switch|case|break|return|new)\b/g;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function hl(src){return src.split("\n").map(line=>{let cm="",code=line;const k=line.indexOf("//");if(k>=0){cm=line.slice(k);code=line.slice(0,k)}
+return code.split(/("[^"]*")/).map(p=>p.startsWith('"')?`<span class="str">${esc(p)}</span>`:esc(p).replace(KW,'<span class="kw">$1</span>')).join("")+(cm?`<span class="cm">${esc(cm)}</span>`:"")}).join("\n")}
+const ROOMS=[
+{name:"Skeleton",tag:"Room 1 · AI allowed",title:"Give the shooter a skeleton",
+mission:"Make a new subsystem that knows its states, and get it running in the simulator.",
+spec:["Right-click <b>subsystems</b> → Create a new class/command → <b>Subsystem (New)</b> → name it <b>ShooterSubsystem</b>.","Inside it: <code class=\"i\">enum WantedState { IDLE, SHOOT }</code> and <code class=\"i\">enum SystemState { IDLED, REVVING, SHOOTING }</code>.","Fields: <code class=\"i\">TARGET_RPM = 4000</code> (a constant), a wantedState (starts IDLE), a systemState (starts IDLED), and <code class=\"i\">double rpm = 0</code>.","In <b>RobotContainer</b>, create it: <code class=\"i\">private final ShooterSubsystem m_shooter = new ShooterSubsystem();</code> — if you skip this, it never runs.","In <b>periodic()</b>, publish the state as <code class=\"i\">Shooter/State</code>, and paste the check line below."],
+snips:[{label:"Paste inside periodic():",code:`SmartDashboard.putNumber("Shooter/Check", SystemState.values().length * 1000 + TARGET_RPM / 10);`}],
+door:"Run the simulation. In AdvantageScope, open <b>SmartDashboard → Shooter → Check</b>. Its value is the door code.",
+hints:["Check stays missing in AdvantageScope? The subsystem was never created in RobotContainer, so periodic() never runs.","Shooter/State should say IDLED the whole time in this room. That’s correct."],h:35472},
+{name:"Transitions",tag:"Room 2 · AI allowed",title:"The driver asks, the robot decides",
+mission:"Connect the Y button to the wanted state, then write the method that turns a wish into a real state.",
+spec:["A method <code class=\"i\">setWantedState(WantedState state)</code>, and a command factory <code class=\"i\">setWantedStateCommand(WantedState state)</code> that uses <code class=\"i\">runOnce(…)</code>.","In RobotContainer’s <b>configureBindings()</b>: Y <b>onTrue</b> → SHOOT, <b>onFalse</b> → IDLE.","Write <code class=\"i\">handleStateTransition()</code>: wanted SHOOT → <b>SHOOTING</b> if rpm ≥ TARGET_RPM, otherwise <b>REVVING</b>. Wanted IDLE → <b>IDLED</b>.","In periodic(), set systemState from handleStateTransition() <b>before</b> publishing."],
+snips:[],
+door:"Switch to <b>Teleoperated</b> and <b>hold Y</b>. The door code is the word <b>Shooter/State</b> shows while you hold it.",
+hints:["Nothing changes? Check you’re in Teleoperated, Keyboard 0 is in slot 0, and the Sim GUI window is focused.","Think about it: why does it never reach SHOOTING yet? (Room 3 fixes it.)"],h:267252},
+{name:"Spin up",tag:"Room 3 · AI allowed",title:"Make it spin",
+mission:"Give each state its behavior so the RPM actually changes, then measure how long spin-up takes.",
+spec:["Write <code class=\"i\">applyStateBehavior()</code>: <b>IDLED</b> → rpm goes down 100 per loop (never below 0). <b>REVVING</b> and <b>SHOOTING</b> → rpm goes up 100 per loop (never above TARGET_RPM).","periodic() order: handleStateTransition() → <b>the counter below</b> → applyStateBehavior() → publish.","Also publish <code class=\"i\">Shooter/RPM</code> and graph it next to Shooter/State."],
+snips:[{label:"Add these fields:",code:`private int revvingLoops = 0;
+private int loopsToSpeed = 0;`},{label:"Paste between handleStateTransition() and applyStateBehavior():",code:`// counts how many loops it takes to spin up
+if (systemState == SystemState.REVVING) {
+    revvingLoops++;
+} else if (systemState == SystemState.SHOOTING) {
+    if (revvingLoops > 0) loopsToSpeed = revvingLoops;
+    revvingLoops = 0;
+} else {
+    revvingLoops = 0;
+}
+SmartDashboard.putNumber("Shooter/LoopsToSpeed", loopsToSpeed);`}],
+door:"Let the shooter stop completely (IDLED, RPM 0). Then <b>hold Y until the state says SHOOTING</b>. The door code is <b>Shooter/LoopsToSpeed</b>.",
+hints:["Math.min(TARGET_RPM, rpm + 100) and Math.max(0, rpm - 100) keep rpm in range.","REVVING and SHOOTING can share one block of code: stack the two case lines with nothing between them.","Before you run it, predict: 4000 RPM at 100 per loop… how many loops?"],h:8387},
+{name:"Upgrade",tag:"Room 4 · AI allowed",title:"Upgrade day",
+mission:"The mechanical team swapped the flywheel. Change your code to match the new numbers, and measure how long it takes to stop.",
+spec:["TARGET_RPM is now <b>5000</b>.","Spin-up is now <b>250</b> RPM per loop. Coasting down is now <b>50</b> RPM per loop.","Add the stop counter below right next to your first counter."],
+snips:[{label:"Add these fields:",code:`private int stopLoops = 0;
+private int loopsToStop = 0;`},{label:"Paste right after the first counter:",code:`// counts how many loops it takes to coast to a stop
+if (systemState == SystemState.IDLED && rpm > 0) {
+    stopLoops++;
+} else if (systemState == SystemState.IDLED && stopLoops > 0) {
+    loopsToStop = stopLoops;
+    stopLoops = 0;
+}
+SmartDashboard.putNumber("Shooter/LoopsToStop", loopsToStop);`}],
+door:"From a full stop, <b>hold Y until SHOOTING</b>, then <b>let go and wait until RPM is 0</b>. Door code = <b>LoopsToSpeed</b> followed by <b>LoopsToStop</b>. Example: 12 and 345 → <b>12345</b>.",
+hints:["Predict both numbers before you run it, then check your graph.","Hard-coded 100s left over from Room 3? Search your file for 100 (Ctrl+F)."],h:57956},
+{name:"Explain",tag:"Room 5 · NO AI",title:"Explain it to a mentor",noai:true,
+mission:"Close the AI. Show a mentor your shooter running in AdvantageScope and answer these out loud, as a team. Everyone should answer at least one.",
+spec:["Walk through what happens on the first three loops after you press Y. Which method runs first?","Why does the button set the <b>wanted</b> state instead of setting the system state directly?","Show us in your code where you would add an <b>EJECTING</b> state.","What’s one thing the AI got wrong or that you had to fix?"],
+snips:[],door:"When the mentor is happy with your answers, they type the code word.",
+hints:["Point at the State and RPM lines in AdvantageScope while you explain."],h:185324}];
+const $=id=>document.getElementById(id);
+const hash=s=>{let x=7;for(const c of s)x=(x*31+c.charCodeAt(0))%1000003;return x};
+const norm=v=>{let s=String(v).toUpperCase().replace(/[^A-Z0-9.\-]/g,"");if(/^-?\d+\.0+$/.test(s))s=s.replace(/\.0+$/,"");return s};
+const KEY="shooter-escape-ai-v1";
+let S={team:"",start:0,solved:[],end:0,log:{}};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.solved))S=Object.assign(S,v);if(!S.log)S.log={}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000));return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")};
+function gauge(p,noai){const a=Math.PI*(1-p),x=60+44*Math.cos(a),y=60-44*Math.sin(a);
+return `<svg viewBox="0 0 120 76" aria-hidden="true"><path d="M16 60A44 44 0 0 1 104 60" fill="none" stroke="#2A3B4C" stroke-width="10" stroke-linecap="round"/>${p>0?`<path d="M16 60A44 44 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="#F28A2E" stroke-width="10" stroke-linecap="round"/>`:""}<line x1="60" y1="60" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${noai?"#F28A2E":"#F4F2EC"}" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="60" r="5" fill="#F4F2EC"/>${noai?`<text x="60" y="34" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" font-weight="600" fill="#F28A2E">NO AI</text>`:""}</svg>`}
+function drawGauges(){const cur=S.solved.length;
+$("gauges").innerHTML=ROOMS.map((r,i)=>{const open=i<cur,now=i===cur;return `<div class="g${open?" open":""}${now?" now":""}">${gauge(open?1:now?0.35:0,r.noai)}<span>${i+1} · ${r.name}</span></div>`}).join("")}
+function drawDone(){$("done").innerHTML=S.solved.length?`<h3>Opened doors</h3>`+S.solved.map((c,i)=>`<div class="solved"><span>${ROOMS[i].tag}</span><b>${esc(c)}</b></div>`).join(""):""}
+function drawStage(){
+const i=S.solved.length;
+if(i>=ROOMS.length){
+const t=S.end&&S.start?fmt(S.end-S.start):"—";
+const logs=ROOMS.slice(0,4).map((r,k)=>`<p><b>Room ${k+1}:</b> ${S.log[k]?esc(S.log[k]):"(nothing logged)"}</p>`).join("");
+$("stage").innerHTML=`<section class="escaped"><h2>Escaped!</h2><p class="big">${t}</p><p><b>${S.team?esc(S.team):"Your team"}</b> built a working shooter. Keep this screen up for the debrief.</p><div class="logsum"><b>Your AI log</b>${logs}</div><h3>Bonus (no AI)</h3><ul><li>Add the EJECTING state you described in Room 5: wanted EJECT → RPM ramps to −2000.</li><li>Publish a <b>Shooter/Ready</b> true/false that’s true only in SHOOTING, and graph it.</li></ul></section>`;return}
+const r=ROOMS[i];
+$("stage").innerHTML=`<section class="room${r.noai?" noai":""}" aria-labelledby="rt"><span class="tag">${r.tag}</span><h2 id="rt">${r.title}</h2><p class="mission">${r.mission}</p>
+<div class="box"><h3>${r.noai?"Answer out loud":"Build this"}</h3><${r.noai?"ol":"ul"}>${r.spec.map(s=>`<li>${s}</li>`).join("")}</${r.noai?"ol":"ul"}></div>
+${r.snips.map((s,k)=>`<p class="label">${s.label}</p><div class="codebox"><button class="copy" type="button" data-k="${k}">Copy</button><pre><code id="sn${k}">${hl(s.code)}</code></pre></div>`).join("")}
+<div class="door"><h3>Find the door code</h3><p>${r.door}</p></div>
+<details class="hint"><summary>Need a hint?</summary>${r.hints.map((h,k)=>`<p><b>Hint ${k+1}:</b> ${esc(h)}</p>`).join("")}</details>
+${r.noai?"":`<div class="log"><label for="lg">AI log for this room (Keeper)</label><textarea id="lg" placeholder="What did you ask the AI? Did its answer work, or did you have to fix it?">${esc(S.log[i]||"")}</textarea><p>Saved automatically. Shown again at the end for the debrief.</p></div>`}
+<form id="f"><label for="ci">${r.noai?"Mentor code word":"Door code"}</label><input class="code-in" id="ci" autocomplete="off" spellcheck="false"><button type="submit">Unlock</button></form><p class="msg" id="m" role="status"></p></section>`;
+document.querySelectorAll(".copy").forEach(b=>b.addEventListener("click",async()=>{
+const el=$("sn"+b.dataset.k),text=el.textContent;let ok=false;
+try{await navigator.clipboard.writeText(text);ok=true}catch(e){try{const t=document.createElement("textarea");t.value=text;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();ok=document.execCommand("copy");t.remove()}catch(e2){}}
+if(ok){b.textContent="Copied!";b.classList.add("done")}else{const rg=document.createRange();rg.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(rg);b.textContent="Press Ctrl+C"}
+setTimeout(()=>{b.textContent="Copy";b.classList.remove("done")},2200)}));
+if($("lg"))$("lg").addEventListener("input",e=>{S.log[i]=e.target.value;save()});
+$("f").addEventListener("submit",e=>{e.preventDefault();
+const v=norm($("ci").value);
+if(!v){$("m").className="msg bad";$("m").textContent="Type the door code first.";return}
+if(hash(v)===r.h){if(!S.start)S.start=Date.now();S.solved.push(v);if(S.solved.length===ROOMS.length)S.end=Date.now();save();drawGauges();drawDone();drawStage();window.scrollTo({top:0,behavior:"smooth"})}
+else{$("m").className="msg bad";$("m").textContent=r.noai?"Not yet — a mentor types this one.":"Locked. Check the value in AdvantageScope — and that you restarted the sim after your last change.";const f=$("f");f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake")}});
+}
+function tick(){$("clock").textContent=S.start?fmt((S.end||Date.now())-S.start):"00:00";$("start").style.display=S.start?"none":""}
+$("team").value=S.team;
+$("team").addEventListener("input",e=>{S.team=e.target.value;save()});
+$("start").addEventListener("click",()=>{if(!S.start){S.start=Date.now();save();tick()}});
+$("reset").addEventListener("click",()=>$("confirm").classList.add("on"));
+$("no").addEventListener("click",()=>$("confirm").classList.remove("on"));
+$("yes").addEventListener("click",()=>{S={team:"",start:0,solved:[],end:0,log:{}};save();$("team").value="";$("confirm").classList.remove("on");drawGauges();drawDone();drawStage();tick()});
+if(!S.solved.length)$("setup").open=true;
+drawGauges();drawDone();drawStage();tick();setInterval(tick,1000);
+}
+</script>
+</body>
+</html>
